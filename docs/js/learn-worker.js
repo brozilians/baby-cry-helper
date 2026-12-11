@@ -7,7 +7,7 @@ self.onmessage = (e) => {
   const cries = labelled.map((x) => ({ zs: x.vecs.map((v) => standardise(v, head)), label: x.label }));
   const check = crossCheck(head, cries);
   let personal = null;
-  if (check && check.personal > check.base) {
+  if (check?.use) {
     const p = personalize(head, flatten(cries));
     personal = { coef: p.coef.map((r) => Array.from(r)), intercept: Array.from(p.intercept) };
   }

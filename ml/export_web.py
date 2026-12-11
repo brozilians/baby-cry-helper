@@ -24,14 +24,19 @@ pipe = bundle["model"]
 scaler, lr = pipe.named_steps["standardscaler"], pipe.named_steps["logisticregression"]
 assert list(lr.classes_) == list(range(len(LABELS)))
 
+sig = lambda a: [float(f"{v:.7g}") for v in np.asarray(a).ravel()]
 head = {
     "labels": LABELS,
-    "mean": scaler.mean_.round(6).tolist(),
-    "scale": scaler.scale_.round(6).tolist(),
-    "coef": lr.coef_.round(6).tolist(),
-    "intercept": lr.intercept_.round(6).tolist(),
-    "trained_on": "InfantCry-DBL (CC BY 4.0), YAMNet embeddings, 8 kHz band-limited",
-    "cv_balanced_accuracy": json.load(open("results.json"))["results"]["logistic regression"]["balanced_accuracy"],
+    # 7 significant digits, not fixed decimals: some features have a tiny spread and
+    # rounding their scale to 6 decimals made it 0 (division by zero in the browser).
+    "mean": sig(scaler.mean_),
+    "scale": sig(scaler.scale_),
+    "coef": [sig(r) for r in lr.coef_],
+    "intercept": sig(lr.intercept_),
+    "temperature": round(float(bundle.get("temperature", 1.0)), 4),
+    "clip": float(bundle.get("clip", 0)),  # standardised features are capped to +-clip (0 = no cap)
+    "trained_on": "InfantCry-DBL (CC BY 4.0), YAMNet embeddings, 8 kHz band-limited, "
+                  + bundle.get("note", "clean clips only"),
 }
 os.makedirs(f"{WEB}/model", exist_ok=True)
 json.dump(head, open(f"{WEB}/model/head.json", "w"), separators=(",", ":"))
@@ -53,7 +58,8 @@ for i in picks:
     audio = load_16k_mono(path)
     _, emb, _ = yamnet(audio)
     vec = clip_vector(emb.numpy())
-    probs = pipe.predict_proba(vec[None])[0]
+    L = pipe.decision_function(vec[None])[0] / float(bundle.get("temperature", 1.0))
+    probs = np.exp(L - L.max()); probs /= probs.sum()
     fixtures.append({
         "path": os.path.relpath(path, "."), "sr": sr, "label": LABELS[int(d["y"][i])],
         "input": mono.round(6).tolist(),

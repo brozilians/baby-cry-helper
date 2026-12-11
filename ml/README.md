@@ -101,6 +101,30 @@ data, pulled toward the base weights with strength lam. With a weak pull it gets
 is really many babies, the real per-baby effect is unknown. The app uses lam = 3 and only
 switches to the personalized classifier when a 5-fold check on the user's own labels says it is better.
 
+## Result 4: fixing "everything is burp" on real phones (11 Dec 2026)
+
+On a real phone, the first app version answered "burp" with ~100% confidence for almost every
+sound. There were three causes:
+
+1. **Duplicated phone clips labeled burp.** The 20 clips at 8 kHz in InfantCry-DBL are exact
+   copies of Donate-a-Cry phone-app recordings (YAMNet embedding distance 0.0), all filed as
+   "eh"/burp. The model learned "sounds like a phone recording → burp". They are now excluded.
+2. **Fragile on phone-quality audio.** On simulated phone recordings (`augment.py`: cheap-mic
+   EQ, room echo, 0–25 dB background noise, silence plus the app's trimming), the clean-trained
+   model fell from 70% to **39%** balanced accuracy. Training on clean clips plus 4 phone-like
+   copies of each clip (`train_aug.py`) brings that to **57%**, with 69% on clean clips.
+3. **Overconfidence.** On real phone recordings some standardized features reached 300 (vs
+   about ±5 in training), and one feature alone could make an answer "100% sure". Features
+   are now capped at ±6 (training and app), and a temperature of 1.38 calibrates the
+   confidence. Shown 55–80% → right 68% of the time; shown 80–100% → right 85% of the time.
+
+On 457 real phone recordings (Donate-a-Cry), the share of "burp" answers dropped from 49% to 29%.
+
+In the app, the personalization check could also lock onto one sound: it used plain accuracy,
+so "always burp" won if most labels were burp. It now uses balanced accuracy. It needs at
+least 3 labels each for 2 sounds and a 5-point gain, and it never changes sounds the parent
+didn't label. Anything learned under the old rule is discarded.
+
 ## The plan that actually matters: learn your own baby
 
 Public data will at best give a rough starting point. The app should let you tap

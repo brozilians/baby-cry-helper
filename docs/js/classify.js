@@ -26,17 +26,20 @@ export function clipVector(emb, nFrames) {
   return v;
 }
 
+// Capped at +-head.clip, as in training: unusual phone audio pushed some features to 300.
 export function standardise(vec, head) {
   const z = new Float64Array(vec.length);
-  for (let i = 0; i < vec.length; i++) z[i] = (vec[i] - head.mean[i]) / head.scale[i];
+  const cap = head.clip || Infinity;
+  for (let i = 0; i < vec.length; i++) z[i] = Math.max(-cap, Math.min(cap, (vec[i] - head.mean[i]) / head.scale[i]));
   return z;
 }
 
-export function softmaxLogits(z, W, b) {
+// T > 1 softens over-confident answers (fitted in ml/train_aug.py, stored in head.json).
+export function softmaxLogits(z, W, b, T = 1) {
   const logits = W.map((row, c) => {
     let s = b[c];
     for (let i = 0; i < z.length; i++) s += row[i] * z[i];
-    return s;
+    return s / T;
   });
   const mx = Math.max(...logits);
   const e = logits.map((l) => Math.exp(l - mx));
@@ -67,7 +70,8 @@ export async function embedShifts(tf, yamnet, audio16k) {
 // Average the class probabilities over the shifted copies.
 export function predictAvg(vecs, head, weights = head) {
   const sum = new Array(weights.coef.length).fill(0);
-  for (const v of vecs) softmaxLogits(standardise(v, head), weights.coef, weights.intercept).forEach((p, i) => (sum[i] += p));
+  const T = head.temperature || 1;
+  for (const v of vecs) softmaxLogits(standardise(v, head), weights.coef, weights.intercept, T).forEach((p, i) => (sum[i] += p));
   return sum.map((s) => s / vecs.length);
 }
 

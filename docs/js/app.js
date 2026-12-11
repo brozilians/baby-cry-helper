@@ -6,6 +6,9 @@ import * as store from "./store.js";
 import { SOUNDS, detectLang, strings } from "./i18n.js";
 
 const MAX_SECONDS = 6;
+// v2: learning check fixed (it could lock onto one sound); anything learned before is dropped
+const LEARN_KEY = "learn-v2";
+localStorage.removeItem("learn");
 const LABELS = Object.keys(SOUNDS); // same order as model/head.json
 const app = document.getElementById("app");
 const tabs = document.getElementById("tabs");
@@ -18,7 +21,7 @@ const state = {
   notice: null,
   result: null, // { entry, audio }
   entries: [],
-  learn: JSON.parse(localStorage.getItem("learn") || "null"), // { check, personal }
+  learn: JSON.parse(localStorage.getItem(LEARN_KEY) || "null"), // { check, personal }
   learning: false,
   modelLoading: false,
 };
@@ -155,7 +158,7 @@ async function relearn() {
     state.learning = false;
     state.learn = data;
     try {
-      localStorage.setItem("learn", JSON.stringify(data));
+      localStorage.setItem(LEARN_KEY, JSON.stringify(data));
     } catch {}
     render();
   };
@@ -212,6 +215,7 @@ function viewListen() {
         </div>
         <div class="bars">${bars}</div>
         <button class="btn ghost" data-action="play">${T.playClip}</button>
+        ${entry.personal ? `<p class="small muted" style="margin:10px 0 0">${T.learnBadge}</p>` : ""}
       </section>
       <section class="card tip">
         <h2>${T.whatToTry}</h2>
@@ -273,7 +277,7 @@ function viewHistory() {
   return `
     <h1>${T.tabHistory}</h1>
     <section class="card"><h2>${T.scoreTitle}</h2><p>${checked.length ? T.score(right, checked.length) : T.scoreNone}</p></section>
-    <section class="card"><h2>${T.learnTitle}</h2><p>${learnText}</p></section>
+    <section class="card"><h2>${T.learnTitle}</h2><p>${learnText}</p>${state.learn?.personal ? `<button class="btn ghost" data-action="reset-learn">${T.learnReset}</button>` : ""}${state.notice === T.learnResetDone ? `<p class="small">${T.learnResetDone}</p>` : ""}</section>
     <section class="card">${list || `<p class="muted">${T.historyEmpty}</p>`}</section>
     <section class="card">
       <p class="small muted">${T.backupHint}</p>
@@ -322,6 +326,7 @@ document.addEventListener("click", async (ev) => {
   else if (action === "tab") {
     if (state.phase === "listening") return;
     state.tab = el.dataset.tab;
+    if (state.notice === T.learnResetDone) state.notice = null;
     if (state.tab === "history") await refreshEntries();
     render();
     window.scrollTo(0, 0);
@@ -330,11 +335,17 @@ document.addEventListener("click", async (ev) => {
     await refreshEntries();
     render();
     relearn();
+  } else if (action === "reset-learn") {
+    localStorage.removeItem(LEARN_KEY);
+    state.learn = { check: state.learn?.check ? { ...state.learn.check, use: false } : null, personal: null, reset: true };
+    localStorage.setItem(LEARN_KEY, JSON.stringify(state.learn));
+    state.notice = T.learnResetDone;
+    render();
   } else if (action === "export") store.exportBackup();
   else if (action === "clear") {
     if (!confirm(T.clearConfirm)) return;
     await store.clearEntries();
-    localStorage.removeItem("learn");
+    localStorage.removeItem(LEARN_KEY);
     state.learn = null;
     state.result = null;
     await refreshEntries();

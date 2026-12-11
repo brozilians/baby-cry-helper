@@ -34,6 +34,7 @@ Accuracy is measured on babies the model never saw during training, using balanc
 
 - About **70%** on 1,551 clips from InfantCry-DBL.
 - About **67%** along the app's real recording path (silence trimming plus 4-shift averaging), measured on 700 clips.
+- On simulated *phone-quality* audio (room echo, background noise, cheap mic): about **57%**. The model is trained on clean clips plus phone-like copies, and its confidence is calibrated (see Result 4 in ml/README.md).
 - **58%** when trained only on the Dunstan teaching videos and tested on other babies.
 - Simulated personalization gave little gain (±2%), which is why the app checks itself
   before using it.

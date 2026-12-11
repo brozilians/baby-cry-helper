@@ -38,6 +38,7 @@ export function personalize(head, examples, { lam = LAM, steps = 300, lr = 0.01 
       let tot = 0;
       for (let c = 0; c < C; c++) tot += (logit[c] = Math.exp(logit[c] - mx));
       for (let c = 0; c < C; c++) {
+        if (!counts[c]) continue; // never labelled: leave that sound as the base model has it
         const g = (logit[c] / tot - (c === examples[n].label ? 1 : 0)) * sw[n];
         if (g === 0) continue;
         const gr = gW[c];
@@ -78,21 +79,35 @@ function predictCry(zs, W, b) {
 export const flatten = (cries) => cries.flatMap((c) => c.zs.map((z) => ({ z, label: c.label })));
 
 // Does personalising beat the base model on *your* labelled cries? k-fold check, keeping
-// all copies of a cry on the same side. Returns null until there's enough data.
-// cries: [{ zs: [standardised vectors], label }]
+// all copies of a cry on the same side. Scored by balanced accuracy (each sound counts
+// equally), so "always say burp" can't win just because most labels were burp.
+// Returns null until there's enough data. cries: [{ zs: [standardised vectors], label }]
+export const MIN_PER_SOUND = 3, MIN_SOUNDS = 2, MIN_GAIN = 0.05;
+
 export function crossCheck(head, cries, { folds = 5, minExamples = 10 } = {}) {
-  const classes = new Set(cries.map((e) => e.label));
-  if (cries.length < minExamples || classes.size < 2) return null;
+  const per = {};
+  for (const e of cries) per[e.label] = (per[e.label] || 0) + 1;
+  const enough = Object.values(per).filter((n) => n >= MIN_PER_SOUND).length;
+  if (cries.length < minExamples || enough < MIN_SOUNDS) return null;
   const k = Math.min(folds, cries.length);
-  let baseRight = 0, personalRight = 0;
+  const right = { base: {}, personal: {} };
+  const guessed = new Set();
   for (let f = 0; f < k; f++) {
     const train = cries.filter((_, i) => i % k !== f);
     const test = cries.filter((_, i) => i % k === f);
     const p = personalize(head, flatten(train));
     for (const e of test) {
-      if (predictCry(e.zs, head.coef, head.intercept) === e.label) baseRight++;
-      if (predictCry(e.zs, p.coef, p.intercept) === e.label) personalRight++;
+      const pb = predictCry(e.zs, head.coef, head.intercept);
+      const pp = predictCry(e.zs, p.coef, p.intercept);
+      guessed.add(pp);
+      if (pb === e.label) right.base[e.label] = (right.base[e.label] || 0) + 1;
+      if (pp === e.label) right.personal[e.label] = (right.personal[e.label] || 0) + 1;
     }
   }
-  return { n: cries.length, base: baseRight / cries.length, personal: personalRight / cries.length };
+  const labels = Object.keys(per);
+  const bal = (r) => labels.reduce((a, l) => a + (r[l] || 0) / per[l], 0) / labels.length;
+  const base = bal(right.base), personal = bal(right.personal);
+  // only switch on when it's clearly better and still tells sounds apart
+  const use = personal >= base + MIN_GAIN && guessed.size >= 2;
+  return { n: cries.length, base, personal, use };
 }

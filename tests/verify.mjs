@@ -54,7 +54,7 @@ for (const fx of fixtures) {
   if (!lenOk) check(false, `${fx.path}: length ${audio.length} vs ${fx.audio16k.len}`);
 
   const { vec, frames } = await embed(tf, yamnet, audio);
-  const probs = softmaxLogits(standardise(vec, head), head.coef, head.intercept);
+  const probs = softmaxLogits(standardise(vec, head), head.coef, head.intercept, head.temperature || 1);
   const err = Math.max(...probs.map((p, i) => Math.abs(p - fx.probs[i])));
   maxProbErr = Math.max(maxProbErr, err);
   const top = (p) => p.indexOf(Math.max(...p));
@@ -73,6 +73,13 @@ check(sameTop === fixtures.length, `same top guess on ${sameTop}/${fixtures.leng
   const p = personalize(head, Array.from({ length: 8 }, () => ({ z, label: target })), { lam: 3 });
   const after = softmaxLogits(z, p.coef, p.intercept);
   check(after[target] > before[target], `personalisation raises the labelled sound (${before[target].toFixed(3)} -> ${after[target].toFixed(3)})`);
+  // regression: labels that are mostly "burp" must not push the other sounds down
+  const burp = head.labels.indexOf("burp"), hungry = head.labels.indexOf("hungry");
+  const rnd = () => standardise(Float32Array.from({ length: 3072 }, () => Math.random()), head);
+  const ex = [...Array(9)].map(() => ({ z: rnd(), label: burp })).concat([...Array(3)].map(() => ({ z: rnd(), label: hungry })));
+  const pb = personalize(head, ex);
+  const untouched = head.labels.every((_, c) => c === burp || c === hungry || pb.coef[c].every((w, i) => w === head.coef[c][i]));
+  check(untouched, "sounds you never labelled keep their original weights");
   const cries = Array.from({ length: 12 }, (_, i) => ({ zs: [z, z], label: i % 2 ? target : (target + 1) % 5 }));
   const cc = crossCheck(head, cries);
   check(cc && cc.n === 12 && cc.base >= 0 && cc.personal >= 0, `cross-check runs on shifted copies (base ${cc?.base}, personal ${cc?.personal})`);
