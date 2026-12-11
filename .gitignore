@@ -1,0 +1,11 @@
+.DS_Store
+node_modules/
+ml/.venv/
+ml/.tools/
+ml/data/
+ml/features*.npz
+ml/model.joblib
+ml/*.log
+ml/__pycache__/
+tests/fixtures.json
+docs/_test/

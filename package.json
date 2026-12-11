@@ -1,0 +1,11 @@
+{
+  "name": "baby-cry-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/verify.mjs"
+  },
+  "devDependencies": {
+    "@tensorflow/tfjs": "^4.22.0"
+  }
+}

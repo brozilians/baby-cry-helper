@@ -1,0 +1,150 @@
+{
+  "best": "logistic regression",
+  "results": {
+    "always most common (baseline)": {
+      "balanced_accuracy": 0.2,
+      "accuracy": 0.462,
+      "recall": {
+        "hungry": 0.0,
+        "sleepy": 1.0,
+        "discomfort": 0.0,
+        "gas": 0.0,
+        "burp": 0.0
+      },
+      "confusion": [
+        [
+          0,
+          217,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          716,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          168,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          170,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          280,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "logistic regression": {
+      "balanced_accuracy": 0.702,
+      "accuracy": 0.727,
+      "recall": {
+        "hungry": 0.742,
+        "sleepy": 0.767,
+        "discomfort": 0.649,
+        "gas": 0.647,
+        "burp": 0.707
+      },
+      "confusion": [
+        [
+          161,
+          27,
+          14,
+          7,
+          8
+        ],
+        [
+          49,
+          549,
+          21,
+          53,
+          44
+        ],
+        [
+          11,
+          19,
+          109,
+          5,
+          24
+        ],
+        [
+          13,
+          31,
+          6,
+          110,
+          10
+        ],
+        [
+          16,
+          33,
+          22,
+          11,
+          198
+        ]
+      ]
+    },
+    "SVM (RBF)": {
+      "balanced_accuracy": 0.696,
+      "accuracy": 0.711,
+      "recall": {
+        "hungry": 0.77,
+        "sleepy": 0.73,
+        "discomfort": 0.619,
+        "gas": 0.659,
+        "burp": 0.7
+      },
+      "confusion": [
+        [
+          167,
+          23,
+          11,
+          9,
+          7
+        ],
+        [
+          93,
+          523,
+          15,
+          46,
+          39
+        ],
+        [
+          19,
+          22,
+          104,
+          5,
+          18
+        ],
+        [
+          16,
+          31,
+          6,
+          112,
+          5
+        ],
+        [
+          22,
+          36,
+          17,
+          9,
+          196
+        ]
+      ]
+    }
+  },
+  "clips": 1551
+}
