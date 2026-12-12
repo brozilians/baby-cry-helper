@@ -9,7 +9,9 @@ Grouped 5-fold CV (a baby is never in both train and test). Test sets:
              that broke the first app version.
 
 Usage: .venv/bin/python train_aug.py [--export]
+       FEATURES=mn10 .venv/bin/python train_aug.py [--export]   (EfficientAT mn10, see compare_train.py)
 """
+import os
 import json
 import sys
 import warnings
@@ -26,8 +28,12 @@ from sklearn.preprocessing import FunctionTransformer, StandardScaler
 from labels import LABELS
 
 warnings.filterwarnings("ignore")
-d = np.load("features.npz")
-a = np.load("features_aug.npz")
+FEATURES = os.environ.get("FEATURES", "yamnet")
+d = dict(np.load("features.npz"))
+a = dict(np.load("features_aug.npz"))
+if FEATURES != "yamnet":  # same clips and phone-like copies, other sound model (compare_extract.py)
+    c = np.load("features_cmp.npz")
+    d["X"], a["Xa"] = c[f"X_{FEATURES}_pooled"], c[f"Xa_{FEATURES}_pooled"]
 rows = a["rows"]
 # The 20 clips at 8 kHz in InfantCry-DBL are exact copies of Donate-a-Cry phone recordings
 # (YAMNet embedding distance 0.0), all filed as "eh"/burp. They taught the model
@@ -86,8 +92,12 @@ def run(use_aug, C):
 
 
 results = {}
-for name, use_aug, C in (("clean-trained", False, 0.05), ("clean+phone-like", True, 0.05), ("clean+phone-like, C=0.01", True, 0.01)):
+CONFIGS = ((("clean-trained", False, 0.05), ("clean+phone-like", True, 0.05), ("clean+phone-like, C=0.01", True, 0.01))
+           if FEATURES == "yamnet" else
+           (("clean-trained", False, 0.03), ("clean+phone-like, C=0.01", True, 0.01), ("clean+phone-like, C=0.03", True, 0.03)))
+for name, use_aug, C in CONFIGS:
     r = run(use_aug, C)
+    r["C"] = C
     results[name] = r
     print(f"{name:26s} clean {r['clean']:.1%} | phone-sim {r['phone_sim']:.1%} | real phone: bal {r['real_phone_bal']:.1%}, "
           f"burp {r['real_phone_burp_share']:.0%} of guesses, median confidence {r['real_phone_median_conf']:.2f}")
@@ -106,13 +116,14 @@ for lo, hi in ((0, 0.35), (0.35, 0.55), (0.55, 0.8), (0.8, 1.01)):
         print(f"   shown confidence {lo:.0%}-{min(hi, 1):.0%}: right {ok[m].mean():.0%} of the time ({m.mean():.0%} of answers)")
 
 out = {k: {kk: vv for kk, vv in v.items() if not kk.startswith("_")} for k, v in results.items()}
-out["best"], out["temperature"] = best, T
-json.dump(out, open("results_aug.json", "w"), indent=2)
+out["best"], out["temperature"], out["features"] = best, T, FEATURES
+json.dump(out, open("results_aug.json" if FEATURES == "yamnet" else f"results_aug_{FEATURES}.json", "w"), indent=2)
 
 if "--export" in sys.argv:
-    C = 0.01 if "C=0.01" in best else 0.05
+    C = results[best]["C"]
     Xall = np.concatenate([X, Xa.reshape(-1, Xa.shape[2])])
     yall = np.concatenate([y, np.repeat(y, K)])
     joblib.dump({"model": make(C).fit(Xall, yall), "labels": LABELS, "temperature": T, "clip": CLIP,
+                 "features": FEATURES,
                  "note": f"trained on clean + {K} phone-like copies per clip ({best})"}, "model.joblib")
     print("saved model.joblib (clean + phone-like), temperature", round(T, 2))

@@ -1,17 +1,20 @@
-/* global tf */
 import { prepareRecording } from "./dsp.js";
-import { embed, embedShifts, predictAvg } from "./classify.js";
+import { embedShifts, predictAvg } from "./classify.js";
+import { FEATURES, loadMn10 } from "./mn10.js";
 import { Recorder, playClip } from "./recorder.js";
 import * as store from "./store.js";
 import { SOUNDS, detectLang, strings } from "./i18n.js";
 
 const MAX_SECONDS = 6;
 // Shown in About so you can tell which version a phone is running. Keep in step with sw.js VERSION.
-const APP_VERSION = 3;
-const APP_DATE = "2026-12-12T00:14:00Z"; // when this version was published (shown in the phone's time zone)
-// v2: learning check fixed (it could lock onto one sound); anything learned before is dropped
-const LEARN_KEY = "learn-v2";
+const APP_VERSION = 4;
+const APP_DATE = "2026-12-12T09:41:00Z"; // when this version was published (shown in the phone's time zone)
+// v3: new sound model (mn10). What was learned from the old model's numbers can't be reused.
+const LEARN_KEY = "learn-v3";
 localStorage.removeItem("learn");
+localStorage.removeItem("learn-v2");
+// Saved cries keep the sound model's numbers; only those from the current model can be learned from.
+const usable = (e) => LABELS.includes(e.actual) && e.model === FEATURES && e.vecs?.length;
 const LABELS = Object.keys(SOUNDS); // same order as model/head.json
 const app = document.getElementById("app");
 const tabs = document.getElementById("tabs");
@@ -28,40 +31,29 @@ const state = {
   learning: false,
   modelLoading: false,
 };
-let head = null, yamnetPromise = null, recorder = null, raf = 0, level = 0;
+let head = null, modelPromise = null, recorder = null, raf = 0, level = 0;
 
 // ---------- model ----------
 function loadModel() {
-  if (!yamnetPromise) {
-    yamnetPromise = (async () => {
+  if (!modelPromise) {
+    modelPromise = (async () => {
       state.modelLoading = true;
-      await waitForTf();
-      try {
-        await tf.setBackend("webgl");
-      } catch {
-        await tf.setBackend("cpu");
-      }
-      await tf.ready();
-      tf.enableProdMode();
-      head = await (await fetch("model/head.json")).json();
-      const model = await tf.loadGraphModel("model/yamnet/model.json");
-      await embed(tf, model, new Float32Array(16000)); // warm up (compiles GPU shaders)
+      const ort = await import("../vendor/ort/ort.wasm.min.mjs");
+      ort.env.wasm.numThreads = 1; // GitHub Pages can't enable the cross-origin isolation threads need
+      ort.env.wasm.wasmPaths = new URL("../vendor/ort/", import.meta.url).href;
+      const [h, mel] = await Promise.all(["model/head.json", "model/mn10/mel.json"].map((u) => fetch(u).then((r) => r.json())));
+      if (h.features !== FEATURES) throw new Error(`model/head.json is for ${h.features}, not ${FEATURES}`);
+      const embed = await loadMn10(ort, "model/mn10/mn10.onnx", mel);
+      head = h;
       state.modelLoading = false;
-      return model;
+      return embed;
     })().catch((e) => {
-      yamnetPromise = null;
+      modelPromise = null;
       state.modelLoading = false;
       throw e;
     });
   }
-  return yamnetPromise;
-}
-
-function waitForTf() {
-  return new Promise((resolve) => {
-    const check = () => (window.tf ? resolve() : setTimeout(check, 50));
-    check();
-  });
+  return modelPromise;
 }
 
 function activeWeights() {
@@ -112,8 +104,8 @@ async function stopListening() {
       return render();
     }
     if (state.modelLoading || !head) render();
-    const model = await loadModel();
-    const vecs = await embedShifts(tf, model, prep.audio);
+    const embed = await loadModel();
+    const vecs = await embedShifts(embed, prep.audio);
     const probs = predictAvg(vecs, head, activeWeights());
     const entry = {
       id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
@@ -122,6 +114,7 @@ async function stopListening() {
       guess: LABELS[probs.indexOf(Math.max(...probs))],
       actual: null,
       vecs,
+      model: FEATURES,
       seconds: prep.seconds,
       personal: !!state.learn?.personal,
     };
@@ -153,7 +146,7 @@ let worker = null;
 async function relearn() {
   if (!head) await loadModel().catch(() => {});
   if (!head) return;
-  const labelled = state.entries.filter((e) => LABELS.includes(e.actual) && e.vecs?.length).map((e) => ({ vecs: e.vecs, label: LABELS.indexOf(e.actual) }));
+  const labelled = state.entries.filter(usable).map((e) => ({ vecs: e.vecs, label: LABELS.indexOf(e.actual) }));
   state.learning = true;
   render();
   worker ??= new Worker(new URL("./learn-worker.js", import.meta.url), { type: "module" });
@@ -257,7 +250,7 @@ function viewHistory() {
   const lc = state.learn?.check;
   let learnText;
   if (state.learning) learnText = T.learning;
-  else if (!lc) learnText = T.learnNeed(Math.max(1, 10 - checked.length));
+  else if (!lc) learnText = T.learnNeed(Math.max(1, 10 - checked.filter(usable).length));
   else {
     const b = Math.round(lc.base * 100), p = Math.round(lc.personal * 100);
     learnText = state.learn.personal ? T.learnOn(b, p, lc.n) : T.learnOff(b, p, lc.n);
@@ -280,7 +273,7 @@ function viewHistory() {
   return `
     <h1>${T.tabHistory}</h1>
     <section class="card"><h2>${T.scoreTitle}</h2><p>${checked.length ? T.score(right, checked.length) : T.scoreNone}</p></section>
-    <section class="card"><h2>${T.learnTitle}</h2><p>${learnText}</p>${state.learn?.personal ? `<button class="btn ghost" data-action="reset-learn">${T.learnReset}</button>` : ""}${state.notice === T.learnResetDone ? `<p class="small">${T.learnResetDone}</p>` : ""}</section>
+    <section class="card"><h2>${T.learnTitle}</h2><p>${learnText}</p>${checked.some((e) => !usable(e)) ? `<p class="small muted">${T.learnOldModel}</p>` : ""}${state.learn?.personal ? `<button class="btn ghost" data-action="reset-learn">${T.learnReset}</button>` : ""}${state.notice === T.learnResetDone ? `<p class="small">${T.learnResetDone}</p>` : ""}</section>
     <section class="card">${list || `<p class="muted">${T.historyEmpty}</p>`}</section>
     <section class="card">
       <p class="small muted">${T.backupHint}</p>

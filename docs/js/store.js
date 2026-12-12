@@ -1,6 +1,7 @@
 // Saved results, kept on this phone in IndexedDB.
 // entry: { id, time, probs: number[5], guess, actual: label|null|'unknown',
-//          vecs: Float32Array(3072)[] (one per time shift, see classify.SHIFTS), seconds }
+//          vecs: Float32Array[] (one per time shift, see classify.SHIFTS), model, seconds }
+// model: "mn10" (960 numbers per shift, version 3+); entries without it are from YAMNet (3072).
 
 const DB = "baby-cry-helper", STORE = "entries";
 
@@ -55,9 +56,11 @@ export async function importBackup(file) {
   if (data.app !== "baby-cry-helper" || !Array.isArray(data.entries)) throw new Error("not a backup file");
   let n = 0;
   for (const e of data.entries) {
-    const ok = typeof e.id === "string" && Array.isArray(e.vecs) && e.vecs.length && e.vecs.every((v) => Array.isArray(v) && v.length === 3072);
+    const len = e.vecs?.[0]?.length;
+    const ok = typeof e.id === "string" && Array.isArray(e.vecs) && (len === 960 || len === 3072) && e.vecs.every((v) => Array.isArray(v) && v.length === len);
     if (!ok) continue;
-    await saveEntry({ ...e, vecs: e.vecs.map((v) => Float32Array.from(v)) });
+    // the length says which sound model made the numbers, whatever the file claims
+    await saveEntry({ ...e, model: len === 960 ? "mn10" : "yamnet", vecs: e.vecs.map((v) => Float32Array.from(v)) });
     n++;
   }
   return n;

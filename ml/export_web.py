@@ -13,13 +13,13 @@ import numpy as np
 import soundfile as sf
 
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
-import tensorflow_hub as hub  # noqa: E402
 
 from extract import clip_vector, load_16k_mono  # noqa: E402
 from labels import LABELS  # noqa: E402
 
 WEB = "../docs"
 bundle = joblib.load("model.joblib")
+FEATURES = bundle.get("features", "yamnet")
 pipe = bundle["model"]
 scaler, lr = pipe.named_steps["standardscaler"], pipe.named_steps["logisticregression"]
 assert list(lr.classes_) == list(range(len(LABELS)))
@@ -35,7 +35,9 @@ head = {
     "intercept": sig(lr.intercept_),
     "temperature": round(float(bundle.get("temperature", 1.0)), 4),
     "clip": float(bundle.get("clip", 0)),  # standardised features are capped to +-clip (0 = no cap)
-    "trained_on": "InfantCry-DBL (CC BY 4.0), YAMNet embeddings, 8 kHz band-limited, "
+    "features": FEATURES,  # the app refuses a head made for another sound model
+    "dim": int(scaler.mean_.shape[0]),
+    "trained_on": f"InfantCry-DBL (CC BY 4.0), {FEATURES} embeddings, 8 kHz band-limited, "
                   + bundle.get("note", "clean clips only"),
 }
 os.makedirs(f"{WEB}/model", exist_ok=True)
@@ -43,7 +45,14 @@ json.dump(head, open(f"{WEB}/model/head.json", "w"), separators=(",", ":"))
 print("head.json", os.path.getsize(f"{WEB}/model/head.json") // 1024, "KB")
 
 # Fixtures: a few clips per class at different native sample rates.
-yamnet = hub.load("https://tfhub.dev/google/yamnet/1")
+if FEATURES == "yamnet":
+    import tensorflow_hub as hub
+    yamnet = hub.load("https://tfhub.dev/google/yamnet/1")
+    embed = lambda audio: (lambda e: (clip_vector(e), e.shape[0]))(yamnet(audio)[1].numpy())
+else:
+    from embedders import EfficientAT
+    eat = EfficientAT(f"{FEATURES}_as")
+    embed = lambda audio: (eat(audio)["pooled"], 0)
 d = np.load("features.npz")
 rng = np.random.default_rng(0)
 picks = []
@@ -56,8 +65,7 @@ for i in picks:
     raw, sr = sf.read(path, dtype="float32", always_2d=True)
     mono = raw.mean(axis=1)
     audio = load_16k_mono(path)
-    _, emb, _ = yamnet(audio)
-    vec = clip_vector(emb.numpy())
+    vec, frames = embed(audio)
     L = pipe.decision_function(vec[None])[0] / float(bundle.get("temperature", 1.0))
     probs = np.exp(L - L.max()); probs /= probs.sum()
     fixtures.append({
@@ -65,7 +73,9 @@ for i in picks:
         "input": mono.round(6).tolist(),
         "audio16k": {"len": len(audio), "sum": float(audio.sum()), "abs_sum": float(np.abs(audio).sum()),
                      "head": audio[:2000:97].round(6).tolist()},
-        "frames": int(emb.shape[0]),
+        "frames": int(frames),
+        "emb": [float(f"{v:.6g}") for v in vec[:: max(1, len(vec) // 120)]],  # every k-th value, k = len // 120
+        "emb_step": max(1, len(vec) // 120),
         "probs": probs.round(6).tolist(),
     })
 os.makedirs("../tests", exist_ok=True)

@@ -6,6 +6,6 @@
     "test": "node tests/verify.mjs"
   },
   "devDependencies": {
-    "@tensorflow/tfjs": "^4.22.0"
+    "onnxruntime-web": "^1.31.1"
   }
 }

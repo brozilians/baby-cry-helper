@@ -15,8 +15,11 @@ and it works like an app, offline too.
 2. `docs/js/dsp.js` band-limits the audio to 8 kHz, resamples it to 16 kHz (a port of
    `scipy.signal.resample_poly`), trims away silence and normalizes the level. This matches
    how the training clips were prepared.
-3. Google's [YAMNet](https://www.kaggle.com/models/google/yamnet) sound model runs in
-   TensorFlow.js and turns the clip into 3,072 numbers.
+3. The [EfficientAT](https://github.com/fschmid56/EfficientAT) mn10 sound model (pretrained on
+   AudioSet) turns the clip into 960 numbers. `docs/js/mn10.js` computes its log-mel
+   spectrogram, and the network runs in ONNX Runtime Web. This is done for 4 copies of the
+   clip with a little silence added in front, and the answers are averaged. Up to version 3
+   the app used Google's YAMNet; see Result 5 in `ml/README.md`.
 4. A logistic-regression classifier (`docs/model/head.json`, trained in `ml/`) gives the
    probabilities for the 5 sounds.
 5. **Learning your baby:** after each guess you can tell the app what it really was. Once
@@ -32,9 +35,12 @@ The History tab can save and restore a backup.
 Accuracy is measured on babies the model never saw during training, using balanced accuracy
 (random guessing = 20%). The full write-up is in [`ml/README.md`](ml/README.md).
 
-- About **70%** on 1,551 clips from InfantCry-DBL.
-- About **67%** along the app's real recording path (silence trimming plus 4-shift averaging), measured on 700 clips.
-- On simulated *phone-quality* audio (room echo, background noise, cheap mic): about **57%**. The model is trained on clean clips plus phone-like copies, and its confidence is calibrated (see Result 4 in ml/README.md).
+- About **80%** on 1,531 clean clips from InfantCry-DBL (YAMNet, the previous model: 69%).
+- On simulated *phone-quality* audio (room echo, background noise, cheap mic): about **74%**
+  (YAMNet: 57%). The model is trained on clean clips plus phone-like copies, and its
+  confidence is calibrated: answers shown at 80% or more were right 92% of the time.
+- On real phone recordings with parents' guesses as labels (Donate-a-Cry), every model
+  tested is near chance, so the gain on real phones is not yet confirmed.
 - **58%** when trained only on the Dunstan teaching videos and tested on other babies.
 - Simulated personalization gave little gain (±2%), which is why the app checks itself
   before using it.
@@ -43,8 +49,9 @@ Accuracy is measured on babies the model never saw during training, using balanc
 
 ```
 docs/       the app (static files, served by GitHub Pages from this folder)
-  js/       dsp.js, classify.js, recorder.js, personalize.js, store.js, i18n.js, app.js
-  model/    yamnet/ (TF.js graph model, 14 MB) and head.json (classifier)
+  js/       dsp.js, mn10.js, classify.js, recorder.js, personalize.js, store.js, i18n.js, app.js
+  model/    mn10/ (ONNX model, 12 MB, and its mel filters) and head.json (classifier)
+  vendor/   ort/ (ONNX Runtime Web, wasm build)
 ml/         Python: feature extraction, training, evaluation, export (see ml/README.md)
 tests/      npm test: checks the JavaScript pipeline against Python on real clips
 ```
@@ -56,10 +63,14 @@ python3 -m http.server 8766 --directory docs   # then open http://localhost:8766
 npm install && npm test                        # needs tests/fixtures.json from ml/export_web.py
 ```
 
-After changing anything in `docs/`, bump `VERSION` in `docs/sw.js` so installed copies update.
+After changing anything in `docs/`, bump `VERSION` in `docs/sw.js` and `APP_VERSION`/`APP_DATE`
+in `docs/js/app.js` so installed copies update and show the new version in About.
+To rebuild the model: `ml/compare_extract.py`, then `FEATURES=mn10 ml/train_aug.py --export`,
+`ml/export_web.py` and `ml/export_mn10.py` (run from `ml/`).
 
 ## Credits
 
-- Sound model: YAMNet by Google, Apache 2.0, running in TensorFlow.js (Apache 2.0).
+- Sound model: EfficientAT mn10 by Florian Schmid et al. (MIT), pretrained on AudioSet,
+  running in ONNX Runtime Web (MIT). Previously: YAMNet by Google (Apache 2.0).
 - Training data: *InfantCry-DBL*, Mohammed Tawfik, Mendeley Data, doi:10.17632/x493z8nmwc.1, CC BY 4.0.
 - Also evaluated: the Donate-a-Cry corpus (github.com/gveres/donateacry-corpus).

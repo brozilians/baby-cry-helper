@@ -150,6 +150,11 @@ so these scores are slightly optimistic, but every C beats YAMNet by 10+ points.
   chance, so that set can't confirm the gain. A real check needs labeled cries from the
   app itself.
 
+**Since app version 4 the app uses mn10** (`FEATURES=mn10 train_aug.py --export`, C=0.03,
+temperature 0.88; `export_mn10.py` writes the ONNX model and mel filters and checks the
+NumPy front end, ONNX Runtime and the training features against each other). Answers shown
+at 80–100% were right 92% of the time on phone-sim, 55–80% → 71%.
+
 Model code and weights (`ml/.ext/`, not committed) come from
 https://github.com/fschmid56/EfficientAT and https://github.com/qiuqiangkong/audioset_tagging_cnn.
 

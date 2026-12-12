@@ -1,0 +1,29 @@
+{
+  "clean-trained": {
+    "clean": 0.8085998851624877,
+    "phone_sim": 0.48498632761254273,
+    "real_phone_bal": 0.2273729881714175,
+    "real_phone_burp_share": 0.38293216630196936,
+    "real_phone_median_conf": 0.4775387644767761,
+    "C": 0.03
+  },
+  "clean+phone-like, C=0.01": {
+    "clean": 0.7868966111750715,
+    "phone_sim": 0.7285536125258705,
+    "real_phone_bal": 0.22558658134574366,
+    "real_phone_burp_share": 0.26914660831509846,
+    "real_phone_median_conf": 0.48333486914634705,
+    "C": 0.01
+  },
+  "clean+phone-like, C=0.03": {
+    "clean": 0.8043940789368689,
+    "phone_sim": 0.739004069307277,
+    "real_phone_bal": 0.17409346519294164,
+    "real_phone_burp_share": 0.2647702407002188,
+    "real_phone_median_conf": 0.5508638620376587,
+    "C": 0.03
+  },
+  "best": "clean+phone-like, C=0.03",
+  "temperature": 0.8782191564900668,
+  "features": "mn10"
+}
