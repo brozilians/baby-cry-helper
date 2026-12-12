@@ -9,3 +9,4 @@ ml/*.log
 ml/__pycache__/
 tests/fixtures.json
 docs/_test/
+.ext/

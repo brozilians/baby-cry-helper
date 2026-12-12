@@ -125,6 +125,34 @@ so "always burp" won if most labels were burp. It now uses balanced accuracy. It
 least 3 labels each for 2 sounds and a 5-point gain, and it never changes sounds the parent
 didn't label. Anything learned under the old rule is discarded.
 
+## Result 5: better pretrained sound models (12 Dec 2026)
+
+After the burp fix the app answered "sleepy" for almost everything on a real phone, so we
+compared YAMNet with other models pretrained on AudioSet. The recipe is the same for all of
+them: same clips, the same 4 phone-like copies per clip (identical audio, checked), grouped
+5-fold CV, and the same classifier (`compare_extract.py`, `embedders.py`, `compare_train.py`).
+Balanced accuracy, chance = 20%:
+
+| Sound model | Size | Clean | Phone-sim | Most-picked sound on real phone recordings |
+|---|---|---|---|---|
+| YAMNet (in the app) | 3.7M params, 14 MB | 69% | 57% | 29% |
+| EfficientAT mn04 | 1.0M params, 4 MB | 76% | 69% | 28% |
+| EfficientAT mn10 | 4.9M params, 19 MB | 79–80% | 73–74% | 26–29% |
+| PANNs CNN14 (16 kHz) | 81M params, 330 MB | 78% | 74% | 34–38% |
+
+(EfficientAT rows use the model's pooled embedding with C=0.01–0.03; CNN14 uses
+mean/std/max over time. The full grid is in `results_cmp.json`. C was chosen on the CV folds,
+so these scores are slightly optimistic, but every C beats YAMNet by 10+ points.)
+
+- EfficientAT mn10 gains about 16 points on phone-quality audio, at YAMNet's size and speed
+  (0.08 s per cry on a laptop CPU). CNN14 is no better and 20× larger.
+- On real phone recordings (Donate-a-Cry, parents' guesses as labels) every model is near
+  chance, so that set can't confirm the gain. A real check needs labeled cries from the
+  app itself.
+
+Model code and weights (`ml/.ext/`, not committed) come from
+https://github.com/fschmid56/EfficientAT and https://github.com/qiuqiangkong/audioset_tagging_cnn.
+
 ## The plan that actually matters: learn your own baby
 
 Public data will at best give a rough starting point. The app should let you tap

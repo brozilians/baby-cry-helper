@@ -1,6 +1,6 @@
 // Offline support: keeps the app and the sound model on the phone after the first visit.
 // Bump VERSION whenever any file changes so phones pick up the new version.
-const VERSION = "v2"; // v2: phone-robust model, learning-check fix
+const VERSION = "v3"; // v3: version date in About. Keep in step with APP_VERSION in js/app.js
 const SHELL = `shell-${VERSION}`;
 const MODEL = "model-yamnet-1"; // the 14 MB model rarely changes; kept across app updates
 

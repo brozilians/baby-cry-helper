@@ -6,6 +6,9 @@ import * as store from "./store.js";
 import { SOUNDS, detectLang, strings } from "./i18n.js";
 
 const MAX_SECONDS = 6;
+// Shown in About so you can tell which version a phone is running. Keep in step with sw.js VERSION.
+const APP_VERSION = 3;
+const APP_DATE = "2026-12-12T00:14:00Z"; // when this version was published (shown in the phone's time zone)
 // v2: learning check fixed (it could lock onto one sound); anything learned before is dropped
 const LEARN_KEY = "learn-v2";
 localStorage.removeItem("learn");
@@ -293,6 +296,8 @@ function viewAbout() {
   const sounds = LABELS.map((k) => `<div class="sound"><div class="emoji" aria-hidden="true">${SOUNDS[k].emoji}</div><div><b>${label(k)} · “${SOUNDS[k].word}”</b><span class="muted small">${T.tips[k]}</span></div></div>`).join("");
   return `
     <h1>${T.tabAbout}</h1>
+    <p class="small muted" data-version="${APP_VERSION}">${T.versionLine.replace("{n}", APP_VERSION).replace("{date}",
+      new Intl.DateTimeFormat(lang === "pt" ? "pt-BR" : "en", { dateStyle: "long", timeStyle: "short" }).format(new Date(APP_DATE)))}</p>
     <section class="card"><h2>${T.aboutSounds}</h2><p class="small">${T.aboutSoundsText}</p>${sounds}</section>
     <section class="card"><h2>${T.aboutAccuracy}</h2><p class="small">${T.aboutAccuracyText}</p></section>
     <section class="card"><h2>${T.aboutPrivacy}</h2><p class="small">${T.aboutPrivacyText}</p></section>
