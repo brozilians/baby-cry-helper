@@ -7,14 +7,20 @@ import { SOUNDS, detectLang, strings } from "./i18n.js";
 
 const MAX_SECONDS = 6;
 // Shown in About so you can tell which version a phone is running. Keep in step with sw.js VERSION.
-const APP_VERSION = 4;
-const APP_DATE = "2026-12-12T09:41:00Z"; // when this version was published (shown in the phone's time zone)
+const APP_VERSION = 5;
+const APP_DATE = "2026-12-18T22:07:00Z"; // when this version was published (shown in the phone's time zone)
 // v3: new sound model (mn10). What was learned from the old model's numbers can't be reused.
 const LEARN_KEY = "learn-v3";
 localStorage.removeItem("learn");
 localStorage.removeItem("learn-v2");
 // Saved cries keep the sound model's numbers; only those from the current model can be learned from.
 const usable = (e) => LABELS.includes(e.actual) && e.model === FEATURES && e.vecs?.length;
+// Optional donations to the creator (About tab).
+const DONATE = {
+  revolut: "https://revolut.me/welton",
+  name: "Welton Barbosa",
+  iban: "IE25 REVO 9903 6017 9299 60",
+};
 const LABELS = Object.keys(SOUNDS); // same order as model/head.json
 const app = document.getElementById("app");
 const tabs = document.getElementById("tabs");
@@ -285,6 +291,13 @@ function viewHistory() {
     </section>`;
 }
 
+function viewDonate() {
+  return `<section class="card donate"><h2>💛 ${T.donateTitle}</h2><p class="small">${T.donateText}</p>
+    <a class="btn" href="${DONATE.revolut}" target="_blank" rel="noopener">☕ ${T.donateBtn}</a>
+    <div class="donate-row"><div><span class="muted small">${T.donateIban} · ${DONATE.name}</span><b>${DONATE.iban}</b></div>
+      <button class="btn ghost copy" data-action="copy" data-copy="${DONATE.iban.replace(/ /g, "")}">${T.copy}</button></div></section>`;
+}
+
 function viewAbout() {
   const sounds = LABELS.map((k) => `<div class="sound"><div class="emoji" aria-hidden="true">${SOUNDS[k].emoji}</div><div><b>${label(k)} · “${SOUNDS[k].word}”</b><span class="muted small">${T.tips[k]}</span></div></div>`).join("");
   return `
@@ -292,12 +305,13 @@ function viewAbout() {
     <p class="small muted" data-version="${APP_VERSION}">${T.versionLine.replace("{n}", APP_VERSION).replace("{date}",
       new Intl.DateTimeFormat(lang === "pt" ? "pt-BR" : "en", { dateStyle: "long", timeStyle: "short" }).format(new Date(APP_DATE)))}</p>
     <section class="card"><h2>${T.aboutSounds}</h2><p class="small">${T.aboutSoundsText}</p>${sounds}</section>
-    <section class="card"><h2>${T.aboutAccuracy}</h2><p class="small">${T.aboutAccuracyText}</p></section>
-    <section class="card"><h2>${T.aboutPrivacy}</h2><p class="small">${T.aboutPrivacyText}</p></section>
     <section class="card"><h2>${T.aboutInstall}</h2><p class="small">${T.aboutInstallText}</p></section>
     <section class="card"><h2>${T.language}</h2><div class="chips">
       <button class="chip ${lang === "pt" ? "on" : ""}" data-action="lang" data-lang="pt">🇧🇷 Português</button>
       <button class="chip ${lang === "en" ? "on" : ""}" data-action="lang" data-lang="en">🇺🇸 English</button></div></section>
+    ${viewDonate()}
+    <section class="card"><h2>${T.aboutAccuracy}</h2><p class="small">${T.aboutAccuracyText}</p></section>
+    <section class="card"><h2>${T.aboutPrivacy}</h2><p class="small">${T.aboutPrivacyText}</p></section>
     <section class="card"><h2>${T.aboutCredits}</h2><p class="small muted">${T.aboutCreditsText}</p></section>
     <p class="disclaimer">${T.disclaimer}</p>`;
 }
@@ -321,6 +335,15 @@ document.addEventListener("click", async (ev) => {
   else if (action === "stop") stopListening();
   else if (action === "play" && state.result) playClip(state.result.audio);
   else if (action === "actual") setActual(id, el.dataset.label);
+  else if (action === "copy") {
+    try {
+      await navigator.clipboard.writeText(el.dataset.copy);
+      el.textContent = `✓ ${T.copied}`;
+    } catch {
+      el.textContent = T.copyFailed; // e.g. clipboard blocked: the text is on screen to copy by hand
+    }
+    setTimeout(() => (el.textContent = T.copy), 1800);
+  }
   else if (action === "tab") {
     if (state.phase === "listening") return;
     state.tab = el.dataset.tab;

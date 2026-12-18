@@ -1,6 +1,6 @@
 // Offline support: keeps the app and the sound model on the phone after the first visit.
 // Bump VERSION whenever any file changes so phones pick up the new version.
-const VERSION = "v4"; // v4: EfficientAT mn10 sound model. Keep in step with APP_VERSION in js/app.js
+const VERSION = "v5"; // v5: donation card in About. Keep in step with APP_VERSION in js/app.js
 const SHELL = `shell-${VERSION}`;
 const MODEL = "model-mn10-1"; // the sound model + its runtime (~27 MB) rarely change; kept across app updates
 

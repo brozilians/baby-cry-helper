@@ -105,6 +105,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .btn.ghost { background: transparent; color: var(--text); border: 1.5px solid var(--line); }
 .btn.danger { background: transparent; color: #c2413b; border: 1.5px solid color-mix(in srgb, #c2413b 40%, var(--line)); }
+.donate { border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.donate .btn { display: inline-flex; align-items: center; text-decoration: none; }
+.donate-row { margin-top: 12px; display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--line); }
+.donate-row > div { min-width: 0; }
+.donate-row span, .donate-row b { display: block; }
+.donate-row b { font-weight: 600; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.btn.copy { min-height: 38px; padding: 8px 12px; flex: none; }
 .disclaimer { font-size: 0.85rem; color: var(--muted); margin-top: 18px; }
 
 /* History */
